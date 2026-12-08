@@ -169,6 +169,7 @@ export default function App() {
     { key: ['walk'], label: 'Прогулянка', onClick: () => go({ kind: 'walk' }) },
     { key: ['people', 'person'], label: 'Люди', onClick: () => go({ kind: 'people' }) },
     { key: ['sources'], label: 'Джерела', onClick: () => go({ kind: 'sources' }) },
+    { key: ['qr'], label: 'QR', onClick: () => go({ kind: 'qr' }) },
   ];
 
   return (
@@ -269,6 +270,12 @@ export default function App() {
           {person && <PersonPage person={person} onOpen={openStop} onClose={closePerson} />}
           {view.kind === 'walk' && <WalkMode onOpen={openStop} />}
           {view.kind === 'people' && <PeopleGrid onOpen={openStop} onPerson={openPerson} />}
+          {view.kind === 'qr' && (
+            <section className="qr" aria-label="QR-код сайту">
+              <img className="qr__img" src={`${import.meta.env.BASE_URL}qr.png`} alt="QR-код: Дисидентський Львів" />
+              <p className="qr__cap">Дисидентський Львів</p>
+            </section>
+          )}
           {view.kind === 'sources' && (
             <Sources stop={view.stop} onOpen={openStop} onPerson={openPerson} onAll={() => go({ kind: 'sources' })} />
           )}

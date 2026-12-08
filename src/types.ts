@@ -134,4 +134,5 @@ export type View =
   | { kind: 'person'; slug: string }
   | { kind: 'walk' }
   | { kind: 'people' }
-  | { kind: 'sources'; stop?: number };
+  | { kind: 'sources'; stop?: number }
+  | { kind: 'qr' };

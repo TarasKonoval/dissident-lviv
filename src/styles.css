@@ -2707,3 +2707,27 @@ button {
   padding: 0;
   color: inherit;
 }
+
+/* ---------- QR для презентації ---------- */
+
+.qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  min-height: calc(100vh - 8rem);
+  padding-top: 2rem;
+}
+.qr__img {
+  width: min(75vh, 90vw);
+  height: auto;
+  background: #fff;
+  border-radius: 12px;
+  image-rendering: pixelated;
+}
+.qr__cap {
+  margin: 0;
+  font-size: 1.5rem;
+  color: var(--ink-2);
+}

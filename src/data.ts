@@ -78,6 +78,7 @@ export function parseHash(hash: string): View {
   if (h === 'walk') return { kind: 'walk' };
   if (h === 'people') return { kind: 'people' };
   if (h === 'sources') return { kind: 'sources' };
+  if (h === 'qr') return { kind: 'qr' };
   const sm = /^sources-(\d+)$/.exec(h);
   if (sm && getStop(Number(sm[1]))) return { kind: 'sources', stop: Number(sm[1]) };
   if (h === 'glossary') return { kind: 'about', anchor: 'glossary' };
@@ -98,6 +99,8 @@ export function viewHash(v: View): string {
       return '#walk';
     case 'people':
       return '#people';
+    case 'qr':
+      return '#qr';
     case 'sources':
       return v.stop ? `#sources-${v.stop}` : '#sources';
     default:
