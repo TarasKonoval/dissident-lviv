@@ -8,12 +8,13 @@ interface Props {
   onFilter: (t: ThemeKey | null) => void;
   onFocus: (id: number) => void;
   onOpen: (id: number) => void;
+  onClear: () => void;
   big: boolean;
   onBig: (big: boolean) => void;
 }
 
 /** Стрічка аркушів над мапою: фокус — на мапі, клік по фокусованій картці — читати. */
-export default function Filmstrip({ focusId, filter, onFilter, onFocus, onOpen, big, onBig }: Props) {
+export default function Filmstrip({ focusId, filter, onFilter, onFocus, onOpen, onClear, big, onBig }: Props) {
   const ids = SEQUENCE.filter((id) => !filter || getStop(id)!.type === filter);
   const box = useRef<HTMLOListElement>(null);
 
@@ -39,8 +40,15 @@ export default function Filmstrip({ focusId, filter, onFilter, onFocus, onOpen, 
             <span className="film__count">
               {ROUTE.length} адрес пішки · {OFF_ROUTE.length} окремо
             </span>
-            <span className="film__hint">Оберіть точку на мапі або картку; ще раз — щоб читати</span>
+            {focusId == null && (
+              <span className="film__hint">Оберіть точку на мапі або картку; ще раз — щоб читати</span>
+            )}
           </>
+        )}
+        {focusId != null && (
+          <button type="button" className="film__clear" onClick={onClear} title="Зняти вибір (Esc)">
+            × зняти вибір {pad2(focusId)}
+          </button>
         )}
         <button type="button" className="film__big" aria-pressed={big} onClick={() => onBig(!big)}>
           {big ? '↙ Менша мапа' : '↗ Більша мапа'}

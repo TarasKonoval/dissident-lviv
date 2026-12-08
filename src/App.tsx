@@ -83,6 +83,7 @@ export default function App() {
   }, []);
   const openStop = useCallback((id: number) => go({ kind: 'stop', id }), [go]);
   const focusOnMap = useCallback((id: number) => go({ kind: 'map', id }), [go]);
+  const clearMapFocus = useCallback(() => go({ kind: 'map' }), [go]);
   const openPerson = useCallback(
     (slug: string) => {
       if (view.kind !== 'person') beforePerson.current = view;
@@ -127,6 +128,10 @@ export default function App() {
         closePerson();
         return;
       }
+      if (e.key === 'Escape' && view.kind === 'map' && view.id) {
+        clearMapFocus();
+        return;
+      }
       if (e.key === 'f' || e.key === 'F' || e.key === 'а' || e.key === 'А') {
         toggleFullscreen();
         return;
@@ -149,7 +154,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [view, go, openStop, focusOnMap, closePerson]);
+  }, [view, go, openStop, focusOnMap, clearMapFocus, closePerson]);
 
   const onMap = view.kind === 'map';
   const mapFocus = onMap ? view.id ?? null : null;
@@ -212,6 +217,7 @@ export default function App() {
             filter={filter}
             onFilter={setFilter}
             onSelect={focusOnMap}
+            onClear={clearMapFocus}
             mode={theme}
             reducedMotion={reducedMotion}
             visible={onMap}
@@ -222,6 +228,7 @@ export default function App() {
             onFilter={setFilter}
             onFocus={focusOnMap}
             onOpen={openStop}
+            onClear={clearMapFocus}
             big={bigMap}
             onBig={setBigMap}
           />

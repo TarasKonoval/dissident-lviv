@@ -10,6 +10,8 @@ interface Props {
   filter: ThemeKey | null;
   onFilter: (t: ThemeKey | null) => void;
   onSelect: (id: number) => void;
+  /** Зняти вибір точки */
+  onClear: () => void;
   mode: 'light' | 'dark';
   reducedMotion: boolean;
   /** Мапа змонтована завжди, але видна лише на екрані «Мапа» */
@@ -83,7 +85,7 @@ function neighbourhood(s: Stop): Stop[] {
   return [ROUTE[i - 1], s, ROUTE[i + 1]].filter(Boolean) as Stop[];
 }
 
-export default function MapView({ selectedId, filter, onFilter, onSelect, mode, reducedMotion, visible }: Props) {
+export default function MapView({ selectedId, filter, onFilter, onSelect, onClear, mode, reducedMotion, visible }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const chips = useRef<HTMLDivElement>(null);
@@ -96,6 +98,12 @@ export default function MapView({ selectedId, filter, onFilter, onSelect, mode, 
   const [failed, setFailed] = useState(false);
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
+  const onClearRef = useRef(onClear);
+  onClearRef.current = onClear;
+  const selectedRef = useRef(selectedId);
+  selectedRef.current = selectedId;
+  /** «Усі місця»: поки нічого не вибрано, кадруємо всі точки, а не лише маршрут */
+  const showAllRef = useRef(false);
 
   /** Відступи з урахуванням верхньої смуги (чипи + кнопки), кнопок масштабу справа і атрибуції знизу. */
   function padding(): PaddingOptions {
@@ -107,6 +115,32 @@ export default function MapView({ selectedId, filter, onFilter, onSelect, mode, 
     // стрічка карток лежить поверх нижньої частини мапи
     const film = wrap.current?.parentElement?.querySelector('.film')?.getBoundingClientRect().height ?? 0;
     return { top: Math.max(top, 40) + 28, bottom: Math.max(48, film + 24), left: narrow ? 28 : 44, right: narrow ? 56 : 96 };
+  }
+
+  /**
+   * Політ до точки з урахуванням відступів. Не передаємо `padding` у flyTo: MapLibre запам'ятовує
+   * його в мапі, і наступний fitBounds додає його вдруге — масштаб стає набагато дрібнішим.
+   * Натомість зсуваємо центр на половину різниці відступів.
+   */
+  function flyToPoint(lng: number, lat: number, zoom: number, duration: number) {
+    const map = mapRef.current;
+    if (!map) return;
+    const p = padding();
+    map.flyTo({
+      center: [lng, lat],
+      zoom,
+      offset: [(p.left - p.right) / 2, (p.top - p.bottom) / 2],
+      duration,
+      essential: false,
+    });
+  }
+
+  function fit(stops: Stop[], maxZoom: number, duration: number) {
+    const map = mapRef.current;
+    if (!map) return;
+    // про всяк випадок скидаємо збережені відступи, щоб вони не додавалися до наших
+    map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
+    map.fitBounds(boundsOf(stops), { padding: padding(), maxZoom, duration });
   }
 
   // Ініціалізація мапи — один раз
@@ -135,6 +169,11 @@ export default function MapView({ selectedId, filter, onFilter, onSelect, mode, 
       if (!map.isStyleLoaded() && /style|fetch/i.test(String(e.error?.message))) setFailed(true);
     });
 
+    // клік по порожньому місцю мапи знімає вибір (кліки по маркерах сюди не доходять)
+    map.on('click', () => {
+      if (selectedRef.current != null) onClearRef.current();
+    });
+
     map.on('load', () => {
       // компактна атрибуція стартує згорнутою, щоб не перекривати мапу на телефоні
       box.current?.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
@@ -155,7 +194,9 @@ export default function MapView({ selectedId, filter, onFilter, onSelect, mode, 
       el.innerHTML = `<span class="pin__n">${s.id}</span><span class="pin__label">${s.short}</span>`;
       el.addEventListener('click', (ev) => {
         ev.stopPropagation();
-        onSelectRef.current(s.id);
+        // вибрана точка — перемикач: повторний клік знімає вибір
+        if (selectedRef.current === s.id) onClearRef.current();
+        else onSelectRef.current(s.id);
       });
       const marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([s.lng, s.lat]).addTo(map);
       markers.current.set(s.id, { marker, el });
@@ -198,20 +239,28 @@ export default function MapView({ selectedId, filter, onFilter, onSelect, mode, 
     map.resize();
     const s = selectedId != null ? getStop(selectedId) : undefined;
     const duration = reducedMotion ? 0 : 1100;
+    if (s || filter) showAllRef.current = false;
     if (!s) {
-      // без вибраної точки: увесь маршрут або місця обраної теми
+      // без вибраної точки: увесь маршрут, усі місця або місця обраної теми
       const themed = filter ? data.stops.filter((x) => x.type === filter) : [];
-      map.fitBounds(boundsOf(themed.length ? themed : ROUTE), { padding: padding(), maxZoom: 15.5, duration });
+      fit(themed.length ? themed : showAllRef.current ? data.stops : ROUTE, 15.5, duration);
     } else if (s.route) {
-      map.fitBounds(boundsOf(neighbourhood(s)), { padding: padding(), maxZoom: MAX_SELECT_ZOOM, duration });
+      fit(neighbourhood(s), MAX_SELECT_ZOOM, duration);
     } else {
       // окремі місця за 2–4 км від центру: летимо до самої точки
-      map.flyTo({ center: [s.lng, s.lat], zoom: 15, padding: padding(), duration: reducedMotion ? 0 : 1600, essential: false });
+      flyToPoint(s.lng, s.lat, 15, reducedMotion ? 0 : 1600);
     }
   }, [selectedId, reducedMotion, ready, visible, filter]);
 
+  /** Знімає вибір і фільтр та показує всі точки, включно з окремими */
   function showAll() {
-    mapRef.current?.fitBounds(boundsOf(data.stops), { padding: padding(), duration: reducedMotion ? 0 : 900 });
+    showAllRef.current = true;
+    if (selectedId == null && !filter) fit(data.stops, 15.5, reducedMotion ? 0 : 900);
+    else {
+      // кадрування зробить ефект вище, коли вибір і фільтр знімуться
+      if (filter) onFilter(null);
+      if (selectedId != null) onClear();
+    }
   }
 
   function locate() {
@@ -234,7 +283,7 @@ export default function MapView({ selectedId, filter, onFilter, onSelect, mode, 
         meMarker.current.setLngLat([me.lng, me.lat]).addTo(map);
         const nearest = nearestRouteStop(me);
         setGeo(`Найближче: ${pad2(nearest.s.id)} ${nearest.s.short}, ${formatDistance(nearest.d)} по прямій`);
-        map.flyTo({ center: [me.lng, me.lat], zoom: Math.max(map.getZoom(), 15), padding: padding(), duration: reducedMotion ? 0 : 900 });
+        flyToPoint(me.lng, me.lat, Math.max(map.getZoom(), 15), reducedMotion ? 0 : 900);
       },
       () => setGeo('Не вдалося визначити місце. Дозвольте доступ до геолокації.'),
       { enableHighAccuracy: true, timeout: 10000 },
